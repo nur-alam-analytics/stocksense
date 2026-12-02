@@ -69,7 +69,19 @@ class DemandForecaster:
     # z-score for common service levels (probability of not stocking out
     # during the lead time), used to size safety stock properly instead
     # of an arbitrary flat buffer.
-    _Z_SCORES = {0.80: 1.2816, 0.90: 1.2816, 0.95: 1.6449, 0.975: 1.9600, 0.99: 2.3263}
+    # One-sided standard-normal quantiles for the requested probability
+    # of meeting demand during lead time.
+    _SERVICE_LEVEL_Z = {
+        0.80: 0.8416,
+        0.90: 1.2816,
+        0.95: 1.6449,
+        0.975: 1.9600,
+        0.99: 2.3263,
+    }
+
+    # Two-sided central interval quantiles used to convert Prophet's
+    # prediction interval width into an approximate daily standard deviation.
+    _INTERVAL_WIDTH_Z = {0.80: 1.2816}
 
     def recommend_reorder(
         self,
@@ -97,10 +109,10 @@ class DemandForecaster:
         lead_time_demand = float(lead_fc["yhat"].sum())
         avg_daily_demand = float(fc["yhat"].mean())
 
-        z = self._Z_SCORES.get(service_level, 1.6449)
+        z = self._SERVICE_LEVEL_Z.get(service_level, 1.6449)
         # interval_width in the fitted model determines the CI's own
         # implied z; convert the band width to a per-day std estimate.
-        model_z = self._Z_SCORES.get(self.model.interval_width, 1.2816)
+        model_z = self._INTERVAL_WIDTH_Z.get(self.model.interval_width, 1.2816)
         daily_sigma = float(((lead_fc["yhat_upper"] - lead_fc["yhat_lower"]) / (2 * model_z)).mean())
 
         safety_stock = z * daily_sigma * np.sqrt(lead_time_days)
