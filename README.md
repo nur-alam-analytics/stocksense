@@ -3,7 +3,7 @@
 StockSense forecasts SKU-level demand and turns it into a concrete reorder
 recommendation, so small Shopify/WooCommerce sellers can stop guessing how
 much stock to order. Built and backtested on **real transaction data** —
-not synthetic data — from a UK online retailer (531K+ real orders, UCI
+not synthetic data — from a UK online retailer (541,909 source transactions, UCI
 Machine Learning Repository).
 
 **[▶ Live demo](#running-the-demo)** · Upload your own sales CSV or explore
