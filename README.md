@@ -6,8 +6,8 @@ much stock to order. Built and backtested on **real transaction data** —
 not synthetic data — from a UK online retailer (541,909 source transactions, UCI
 Machine Learning Repository).
 
-**[▶ Live demo](#running-the-demo)** · Upload your own sales CSV or explore
-the built-in real dataset — zero setup required.
+**[▶ Live demo](#running-the-demo)** · Upload your own sales CSV or let the app
+download the public UCI demo dataset on first launch.
 
 ## Why this exists
 
@@ -77,12 +77,16 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app works immediately with the built-in real dataset — no upload
-required. To use your own data, upload a CSV with columns for SKU/product,
-date, and quantity sold (column names are matched loosely, so a raw
-Shopify/WooCommerce order export works without reformatting).
+On first launch, the app downloads the public UCI Online Retail dataset and
+caches a local CSV copy in `data/`. An internet connection is required for
+that first download. The raw dataset is not committed to this repository.
+After the first download, the demo can use the cached copy. To use your own
+data instead, upload a CSV with columns for SKU/product, date, and quantity
+sold (column names are matched loosely, so a compatible Shopify/WooCommerce
+export can be used without reformatting).
 
-To reproduce the backtest numbers above:
+To rerun the backtest after the dataset has been downloaded (or after placing
+the UCI CSV at `data/online_retail.csv`):
 
 ```bash
 cd src
@@ -101,7 +105,9 @@ print(results)
 
 [Online Retail Dataset](https://archive.ics.uci.edu/dataset/352/online+retail),
 UCI Machine Learning Repository (Chen, D., 2015, CC BY 4.0). 541,909 real
-transactions from a UK-based online gift retailer, Dec 2010–Dec 2011.
+transactions from a UK-based online gift retailer, Dec 2010–Dec 2011. The
+app retrieves the dataset through the `ucimlrepo` package at first launch;
+users should retain the UCI attribution when adapting or redistributing it.
 
 ## Limitations (honestly stated)
 
