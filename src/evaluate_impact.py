@@ -92,7 +92,7 @@ def backtest_sku(daily_demand: pd.DataFrame, test_days: int = 21, unit_price: fl
     mean_pred = fc["yhat"].to_numpy()
     prophet_wape = compute_wape(actual, mean_pred)
 
-    model_z = DemandForecaster._Z_SCORES.get(forecaster.model.interval_width, 1.2816)
+    model_z = DemandForecaster._INTERVAL_WIDTH_Z.get(forecaster.model.interval_width, 1.2816)
     daily_sigma = float(((fc["yhat_upper"] - fc["yhat_lower"]) / (2 * model_z)).mean())
     safety_stock = Z_95 * daily_sigma * np.sqrt(test_days)
     stocksense_order_qty = mean_pred.sum() + safety_stock
@@ -107,7 +107,7 @@ def backtest_sku(daily_demand: pd.DataFrame, test_days: int = 21, unit_price: fl
         "stocksense_wape": prophet_wape,
         "wape_improvement_pct": (
             round((naive_wape - prophet_wape) / naive_wape * 100, 1)
-            if naive_wape not in (0, float("nan")) else float("nan")
+            if np.isfinite(naive_wape) and naive_wape > 0 else float("nan")
         ),
         "naive_order_qty": round(float(naive_order_qty), 1),
         "stocksense_order_qty": round(float(stocksense_order_qty), 1),
