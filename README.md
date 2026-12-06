@@ -23,27 +23,37 @@ StockSense sits.
 
 I didn't just build a model and assume it works — I backtested it against
 the approach most sellers already use, on real held-out historical data,
-across **10 real products and 3 independent time windows each** (30
-SKU-window backtests total, so results aren't a fluke of one lucky period).
+across **10 products and 3 non-overlapping historical test windows per SKU**
+(30 SKU-window evaluations). The training windows expand over time, so the
+three test windows are non-overlapping but should not be treated as statistically
+independent replications.
 
 | | Naive baseline<br>(last-month average) | StockSense<br>(Prophet + calibrated safety stock) |
 |---|---|---|
-| **Forecast error (WAPE)** | 82.8% | 74.8% *(9.9% better, 9/10 SKUs improved)* |
+| **Mean SKU-level WAPE** | 82.8% | 74.8% *(9.9% lower on average; 9/10 SKUs improved)* |
 | **Lost sales from stockouts** | £7,972 | £4,899 *(**38.5% reduction**)* |
 | **Cash tied up in excess stock** | £10,047 | £11,914 *(18.6% more)* |
 
 ![Forecast vs actual demand](assets/forecast_vs_actual.png)
 ![Business impact comparison](assets/business_impact.png)
 
-**Read the trade-off honestly:** StockSense meaningfully reduces lost sales
-from stockouts, at the cost of holding somewhat more safety stock — because
-it's calibrated for a 95% service level by default, versus the naive
-approach's arbitrary flat buffer. That trade-off is the point: **service
-level is a business decision, and StockSense makes it a tunable setting**
-(see the app's sidebar) instead of a fixed guess baked into a spreadsheet
-formula. A seller who'd rather hold less stock and accept more stockout risk
-can dial the service level down; one selling high-margin, hard-to-restock
-items can dial it up.
+**Read the trade-off honestly:** across the saved SKU-level averages, StockSense
+reduces the estimated value of lost sales from stockouts, but increases the
+estimated value of leftover inventory. The cash figures are calculated by
+multiplying simulated units by each SKU's median historical **selling price**;
+they are revenue-value proxies, not acquisition cost, gross margin, profit or
+verified cash tied up in inventory. The totals sum the 10 SKU-level average
+21-day outcomes, with each SKU averaged across its three test windows. They
+are scenario estimates from this historical dataset, not realized customer
+savings or a forecast of future financial outcomes.
+
+The app exposes a target service-level setting for sensitivity analysis.
+Its safety-stock calculation uses Prophet prediction-interval width as an
+approximate uncertainty proxy and applies a square-root-of-lead-time rule.
+This is a heuristic, not an empirically calibrated demand-error distribution;
+the selected 95% target is **not evidence that 95% of real replenishment
+cycles will avoid stockouts**. A production deployment should calibrate
+uncertainty with rolling-origin residuals and evaluate achieved service levels.
 
 One SKU (`47566`, party bunting — a highly seasonal, low-volume item) got
 *worse* forecast accuracy under StockSense. That's included here, not hidden,
@@ -56,11 +66,13 @@ one year of history, and it's flagged as a real limitation below.
 1. **`src/data_prep.py`** — cleans raw transaction data (cancellations,
    negative quantities, missing values are real problems in this dataset,
    same as any real order export) into a complete daily demand series per SKU.
-2. **`src/forecasting_engine.py`** — `DemandForecaster` wraps Facebook
-   Prophet for weekly/yearly seasonality, and converts the forecast into a
-   reorder recommendation using proper inventory theory: safety stock =
-   `z × daily_σ × √(lead_time)`, where `daily_σ` is estimated from the
-   model's own forecast uncertainty — not an arbitrary multiplier.
+2. **`src/forecasting_engine.py`** — `DemandForecaster` wraps Prophet for
+   daily SKU forecasting with weekly/yearly seasonality settings. It converts
+   the forecast into a reorder-point estimate using `z × estimated_daily_σ ×
+   √(lead_time)`. Here, estimated daily uncertainty is inferred from the
+   model's prediction-interval width; this is a transparent heuristic that
+   still needs empirical calibration before being interpreted as a true
+   service-level guarantee.
 3. **`src/evaluate_impact.py`** — the backtest harness: naive baseline,
    WAPE accuracy comparison, and a single-cycle inventory simulation that
    translates forecast error into real stockout/excess-cash numbers.
@@ -121,8 +133,16 @@ users should retain the UCI attribution when adapting or redistributing it.
 - **The inventory simulation is single-cycle**, not a full multi-period
   simulation with rolling reorders. It's a fair, simple way to compare
   ordering policies but a production system would model continuous review.
+- **Cash-value proxies use median selling price, not unit acquisition cost.**
+  They should not be interpreted as inventory carrying cost, profit or margin.
+- **Negative-quantity rows are excluded.** The cleaning step does not net
+  cancellations/returns against original sales, so demand reflects positive
+  transaction quantities after the stated filters.
+- **Safety-stock uncertainty is heuristic.** Prophet interval width is not
+  automatically a calibrated estimate of independent daily demand errors;
+  achieved service levels need rolling-origin calibration and backtesting.
 - **Prices are in GBP** (source dataset currency) — cash figures above are
-  illustrative of scale, not literal £ savings for any specific seller.
+  illustrative scenario values, not literal savings for any specific seller.
 
 ## Tech stack
 
