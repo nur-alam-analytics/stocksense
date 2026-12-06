@@ -214,7 +214,7 @@ def main():
         stocksense_wape = compute_wape(test["y"].to_numpy(), forecast["yhat"].to_numpy())
 
         naive_qty = naive_pred.sum() * 1.15
-        model_z = DemandForecaster._Z_SCORES.get(forecaster.model.interval_width, 1.2816)
+        model_z = DemandForecaster._INTERVAL_WIDTH_Z.get(forecaster.model.interval_width, 1.2816)
         daily_sigma = float(((forecast["yhat_upper"] - forecast["yhat_lower"]) / (2 * model_z)).mean())
         stocksense_qty = forecast["yhat"].sum() + Z_95 * daily_sigma * np.sqrt(test_days)
 
