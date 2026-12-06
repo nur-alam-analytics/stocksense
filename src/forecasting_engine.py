@@ -3,10 +3,10 @@ forecasting_engine.py
 ----------------------
 Core forecasting engine for StockSense.
 
-DemandForecaster wraps Facebook Prophet (industry-standard for
-business time series with weekly/yearly seasonality) to produce
-per-SKU demand forecasts, confidence intervals, and reorder
-recommendations from raw daily sales history.
+DemandForecaster wraps Prophet to produce per-SKU daily demand forecasts
+and prediction intervals. Its reorder-point calculation uses interval width
+as an approximate uncertainty proxy; this should be empirically calibrated
+before being interpreted as a service-level guarantee.
 """
 
 import numpy as np
@@ -66,9 +66,9 @@ class DemandForecaster:
         result = forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]].tail(periods).reset_index(drop=True)
         return result
 
-    # z-score for common service levels (probability of not stocking out
-    # during the lead time), used to size safety stock properly instead
-    # of an arbitrary flat buffer.
+    # Normal quantiles used as planning parameters. The resulting target
+    # service level is not guaranteed unless the demand-error distribution
+    # and the uncertainty estimate have been empirically calibrated.
     # One-sided standard-normal quantiles for the requested probability
     # of meeting demand during lead time.
     _SERVICE_LEVEL_Z = {
@@ -80,7 +80,8 @@ class DemandForecaster:
     }
 
     # Two-sided central interval quantiles used to convert Prophet's
-    # prediction interval width into an approximate daily standard deviation.
+    # prediction interval width into an approximate uncertainty proxy.
+    # This proxy is not necessarily the empirical SD of daily demand errors.
     _INTERVAL_WIDTH_Z = {0.80: 1.2816}
 
     def recommend_reorder(
@@ -95,13 +96,13 @@ class DemandForecaster:
         how many units to reorder now, given current stock on hand and
         supplier lead time.
 
-        Safety stock is sized properly using inventory theory —
-        z * daily_sigma * sqrt(lead_time) — where daily_sigma is
-        estimated from the model's own forecast uncertainty (the
-        yhat_upper/yhat_lower band), not a guessed flat multiplier.
-        Backtesting (see evaluate_impact.py) showed this calibrated
-        approach cuts both stockout cost and excess inventory cost
-        versus a flat buffer or a naive average-based order quantity.
+        Safety stock is estimated with the conventional planning form
+        z * daily_sigma * sqrt(lead_time). Here daily_sigma is inferred
+        from Prophet's prediction-interval width. This is a heuristic
+        uncertainty proxy, not an empirically calibrated distribution of
+        daily forecast errors; the selected service level is therefore a
+        target assumption, not a guaranteed achieved stockout probability.
+        Validate it with rolling-origin residuals before production use.
         """
         fc = self.forecast(periods=periods)
         lead_fc = fc.iloc[:lead_time_days]
