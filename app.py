@@ -34,9 +34,40 @@ DEFAULT_DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "online_reta
 
 @st.cache_data(show_spinner=False)
 def load_default_data():
+    """
+    Load the public UCI Online Retail dataset on first run and cache a
+    local CSV copy. The raw dataset is intentionally not committed to Git.
+    """
+    if not os.path.exists(DEFAULT_DATA_PATH):
+        try:
+            from ucimlrepo import fetch_ucirepo
+
+            dataset = fetch_ucirepo(id=352)
+            df = dataset.data.features.copy()
+            if dataset.data.targets is not None:
+                targets = dataset.data.targets
+                if not targets.empty:
+                    df = pd.concat([df, targets], axis=1)
+
+            required = {"StockCode", "InvoiceDate", "Quantity", "UnitPrice"}
+            missing = required - set(df.columns)
+            if missing:
+                raise ValueError(
+                    "The UCI download did not include the expected columns: "
+                    + ", ".join(sorted(missing))
+                )
+
+            os.makedirs(os.path.dirname(DEFAULT_DATA_PATH), exist_ok=True)
+            df.to_csv(DEFAULT_DATA_PATH, index=False)
+        except Exception as exc:
+            raise RuntimeError(
+                "The demo dataset could not be downloaded from UCI. "
+                "Check the internet connection and try again, or upload "
+                "a sales CSV in the sidebar. Original error: " + str(exc)
+            ) from exc
+
     df = load_raw_transactions(DEFAULT_DATA_PATH)
-    df = clean_transactions(df)
-    return df
+    return clean_transactions(df)
 
 
 def parse_uploaded_csv(uploaded_file) -> pd.DataFrame:
