@@ -83,7 +83,7 @@ one year of history, and it's flagged as a real limitation below.
 ## Running the demo
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/nur-alam-analytics/stocksense.git
 cd stocksense
 pip install -r requirements.txt
 streamlit run app.py
