@@ -128,7 +128,7 @@ def main():
     st.title("📦 StockSense")
     st.caption(
         "Demand forecasting and reorder recommendations for small e-commerce sellers — "
-        "built to replace the $299+/month enterprise tools with something a 5-person Shopify store can actually afford."
+        "an exploratory forecasting and reorder-planning tool for small e-commerce sellers."
     )
 
     with st.sidebar:
@@ -139,7 +139,7 @@ def main():
         st.header("Reorder settings")
         lead_time_days = st.slider("Supplier lead time (days)", 1, 30, 7)
         service_level = st.select_slider(
-            "Service level (stockout protection)",
+            "Target service level (planning assumption)",
             options=[0.80, 0.90, 0.95, 0.975, 0.99],
             value=0.95,
             format_func=lambda x: f"{int(x*100)}%",
@@ -181,7 +181,7 @@ def main():
 
     with tab1:
         st.plotly_chart(plot_forecast(train, test, forecast, selected_label), use_container_width=True)
-        st.caption("The shaded band is the model's honest uncertainty — used below to size safety stock properly instead of guessing a flat buffer.")
+        st.caption("The shaded band is Prophet's 80% prediction interval. Its width is used as a heuristic uncertainty proxy for the reorder estimate; it is not a calibrated stockout-probability guarantee.")
 
     with tab2:
         # Recompute a live forward-looking forecast using ALL available history (not just the held-out test window)
@@ -204,8 +204,8 @@ def main():
         )
         st.write(
             f"With a **{lead_time_days}-day** supplier lead time and a **{int(service_level*100)}%** service level, "
-            f"safety stock is calibrated at **{rec['safety_stock']:.0f} units** — sized from the model's own forecast "
-            f"uncertainty (±{rec['daily_demand_std']:.1f} units/day), not a guessed multiplier."
+            f"the estimated safety-stock buffer is **{rec['safety_stock']:.0f} units** — derived from the model's prediction-interval width "
+            f"as an approximate uncertainty proxy (±{rec['daily_demand_std']:.1f} units/day). This is a planning heuristic, not a validated service-level guarantee."
         )
 
     with tab3:
@@ -236,7 +236,7 @@ def main():
             st.metric("Would have overstocked by", f"{ss_sim['excess_units']:.0f} units", delta=f"{ss_sim['excess_units'] - naive_sim['excess_units']:.0f}", delta_color="inverse")
 
         st.caption(
-            "Across 10 real SKUs and 3 independent backtest windows each (see README), StockSense reduced "
+            "In the saved historical case study across 10 SKUs and 3 non-overlapping test windows per SKU (see README), StockSense reduced "
             "forecast error by an average of 9.9% and cut lost sales from stockouts by 38.5%."
         )
 
